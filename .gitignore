@@ -186,3 +186,5 @@ cython_debug/
 .cursorignore
 .cursorindexingignore
 .aider*
+# Skillshare (registro local de copias)
+.claude/skills/.skillshare-manifest.json
