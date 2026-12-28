@@ -52,6 +52,7 @@ Repo-specific checklists for recurring maintenance. Process (branches, OpenSpec,
 |---|---|
 | Methods or static/dynamic behavior | README "Method Status Comparison", `docs/01-scrapers.md`, usage skill |
 | `SUPPORTED_SERVERS` | `docs/01-scrapers.md` "Supported Servers", usage skill |
+| A server resolver's code | README "Supported Servers" "Last updated" date |
 | Exceptions | `docs/04-error-handling.md`, usage skill "Error handling" |
 | CLI | `docs/03-cli.md`, README "Diagnostics" |
 | Anything users can notice | `CHANGELOG.md` |

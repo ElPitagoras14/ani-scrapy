@@ -6,6 +6,7 @@ BASE_URL = "https://animeav1.com"
 SEARCH_ENDPOINT = "/catalogo"
 ANIME_COVER_URL = "https://cdn.animeav1.com"
 MP4UPLOAD_URL = "https://www.mp4upload.com"
+TRANSFERIT_API_URL = "https://g.api.mega.co.nz"
 
 ANIME_TYPE_MAP = {
     "TV Anime": AnimeType.TV,

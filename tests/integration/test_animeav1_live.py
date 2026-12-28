@@ -84,3 +84,18 @@ def test_get_file_download_link_mp4upload() -> None:
     )
     with urllib.request.urlopen(request, timeout=30) as response:
         assert response.status in (200, 206)
+
+
+def test_get_file_download_link_transferit() -> None:
+    async def resolve(scraper: AnimeAV1Scraper) -> str | None:
+        table = await scraper.get_table_download_links("seitokai-ni-mo-ana-wa-aru", 12)
+        link = next(lk for lk in table.download_links if lk.server == "TransferIt")
+        return await scraper.get_file_download_link(link)
+
+    url = run(resolve)
+
+    assert url and url.startswith("https://")
+    request = urllib.request.Request(url, headers={"Range": "bytes=0-15"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        assert response.status in (200, 206)
+        assert response.read(8)[4:8] == b"ftyp"

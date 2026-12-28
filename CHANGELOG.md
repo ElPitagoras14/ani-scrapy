@@ -2,6 +2,18 @@
 
 While the library is on 0.x, breaking changes bump the minor version and fixes bump the patch version. Releases before 0.8.0 are listed in [GitHub Releases](https://github.com/ElPitagoras14/ani-scrapy/releases).
 
+## 0.11.0
+
+### Added
+
+- **AnimeAV1 resolves TransferIt.** `get_file_download_link` now returns a direct video URL for `TransferIt` links, over HTTP only (no browser). `TransferIt` is now in AnimeAV1's `SUPPORTED_SERVERS`, so code that filters by it starts receiving these links.
+  - The URL needs no special headers and carries no file name: choose one when saving. Resolve it right before downloading.
+  - A transfer that does not exist, or does not hold exactly one file, returns `None`.
+
+### Known limitations
+
+- **MP4Upload does not resolve.** The site now requires a 30 s wait and then a Cloudflare Turnstile captcha, so `get_file_download_link` returns `None` for `MP4Upload` links. It stays in `SUPPORTED_SERVERS`.
+
 ## 0.10.0
 
 ### Breaking changes

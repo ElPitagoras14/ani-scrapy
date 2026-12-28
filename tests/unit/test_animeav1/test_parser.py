@@ -60,3 +60,94 @@ def test_parse_mp4upload_file_id(url: str) -> None:
 )
 def test_parse_mp4upload_file_id_rejects_other_urls(url: str) -> None:
     assert AnimeAV1Parser.parse_mp4upload_file_id(url) is None
+
+
+TRANSFER_ID = "AbC123_-xyz"
+FOLDER_NODE = '{"h":"fa5lBL6J","t":1}'
+FILE_NODE = '{"h":"iGwzmZbT","t":0,"s":150515092}'
+
+
+def _listing(*nodes: str) -> str:
+    return '[{"f":[' + ",".join(nodes) + "]}]"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"https://transfer.it/t/{TRANSFER_ID}",
+        f"https://transfer.it/t/{TRANSFER_ID}/",
+    ],
+)
+def test_parse_transferit_id(url: str) -> None:
+    assert AnimeAV1Parser.parse_transferit_id(url) == TRANSFER_ID
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"https://example.test/t/{TRANSFER_ID}",
+        "https://transfer.it/",
+        "https://transfer.it/t/",
+        f"https://transfer.it/t/{TRANSFER_ID}/extra",
+    ],
+)
+def test_parse_transferit_id_rejects_other_urls(url: str) -> None:
+    assert AnimeAV1Parser.parse_transferit_id(url) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "handles"),
+    [
+        (_listing(FOLDER_NODE, FILE_NODE), ["iGwzmZbT"]),
+        (
+            _listing(FOLDER_NODE, FILE_NODE, '{"h":"second","t":0}'),
+            ["iGwzmZbT", "second"],
+        ),
+        (_listing(FOLDER_NODE), []),
+        ("-9", []),
+        ("[-9]", []),
+    ],
+)
+def test_parse_transferit_file_handles(text: str, handles: list[str]) -> None:
+    result = AnimeAV1Parser.parse_transferit_file_handles(text, TRANSFER_ID)
+
+    assert result == handles
+
+
+def test_parse_transferit_file_url() -> None:
+    file_url = "https://gfs1.userstorage.mega.co.nz/dl/token"
+    text = f'[{{"s":150515092,"g":"{file_url}"}}]'
+
+    assert AnimeAV1Parser.parse_transferit_file_url(text, TRANSFER_ID) == file_url
+
+
+@pytest.mark.parametrize("text", ["-9", "[-9]"])
+def test_parse_transferit_file_url_of_missing_file(text: str) -> None:
+    assert AnimeAV1Parser.parse_transferit_file_url(text, TRANSFER_ID) is None
+
+
+@pytest.mark.parametrize(
+    "parse",
+    [
+        AnimeAV1Parser.parse_transferit_file_handles,
+        AnimeAV1Parser.parse_transferit_file_url,
+    ],
+)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "-3",
+        "[-17]",
+        "<html></html>",
+        "[]",
+        "[{}]",
+        "{}",
+        '[{"f":[{"t":0}]}]',
+        '[{"f":[{"h":"abc"}]}]',
+    ],
+)
+def test_parse_transferit_unexpected_answer_raises(parse, text: str) -> None:
+    with pytest.raises(ScraperParseError) as info:
+        parse(text, TRANSFER_ID)
+
+    assert TRANSFER_ID in str(info.value)

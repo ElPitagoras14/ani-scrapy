@@ -144,6 +144,7 @@ Resolves final download URLs from intermediate links.
 | Pixeldrain      | ❌       | ❌      | ✅       |
 | UPNShare        | ❌       | ❌      | ✅       |
 | MP4Upload       | ❌       | ❌      | ✅       |
+| TransferIt      | ❌       | ❌      | ✅       |
 
 The same information is available in code as `SUPPORTED_SERVERS`, a dict from platform to supported servers:
 
@@ -175,6 +176,8 @@ valid = [l for l in links.download_links if l.server in SUPPORTED_SERVERS["jkani
 - `get_file_download_link` requires a browser only for UPNShare server.
 - MP4Upload resolves from the table links (`get_table_download_links`) over HTTP only. Iframe links (`embed-<id>.html`) are not resolved and return `None`.
 - Downloading an MP4Upload file URL needs the header `Referer: https://www.mp4upload.com/` (without it the host answers 403). Resolve the link right before downloading, from the machine that downloads.
+- Known limitation: MP4Upload currently returns `None`. The site now requires a 30 s wait and then a Cloudflare Turnstile captcha before serving the file.
+- TransferIt resolves over HTTP only (no browser). Downloading the file URL needs no special headers. The URL carries no file name, so choose one when saving. Resolve the link right before downloading, from the machine that downloads.
 
 ---
 

@@ -197,6 +197,21 @@ For complete documentation: [Docs index](./docs/index.md)
 - ✅ Static: Method works without browser (HTTP only)
 - ⚠️ Dynamic: Method requires browser (Playwright)
 
+### Supported Servers
+
+"Last updated" is the date of the last change to the resolver's code, not of its last successful check.
+
+| Provider              | Server      | Last updated |
+| --------------------- | ----------- | ------------ |
+| AnimeFLV (deprecated) | SW          | 2026-03-13   |
+| AnimeFLV (deprecated) | YourUpload  | 2026-03-13   |
+| JKAnime               | Streamwish  | 2026-03-13   |
+| JKAnime               | Mediafire   | 2026-03-13   |
+| AnimeAV1              | PDrain      | 2026-03-13   |
+| AnimeAV1              | UPNShare    | 2026-05-19   |
+| AnimeAV1              | MP4Upload   | 2026-11-11   |
+| AnimeAV1              | TransferIt  | 2026-12-28   |
+
 ### Performance Benchmark
 
 Test conditions: Anime "Gachiakuta", Episode 24, Query: "gach" (2026-04-12)
