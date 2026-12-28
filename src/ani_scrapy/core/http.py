@@ -124,9 +124,32 @@ class AsyncHttpAdapter(BaseHttpAdapter):
         """Async GET request."""
         return await self._request("GET", endpoint, lambda r: r.text(), params=params)
 
-    async def post(self, endpoint: str, data: dict | None = None) -> str:
-        """Async POST request."""
-        return await self._request("POST", endpoint, lambda r: r.text(), data=data)
+    async def post(
+        self,
+        endpoint: str,
+        data: dict | None = None,
+        json: list | dict | None = None,
+        params: dict | None = None,
+    ) -> str:
+        """Async POST request.
+
+        Args:
+            endpoint: Endpoint relative to the base URL.
+            data: Form fields to send.
+            json: Body to send as JSON.
+            params: Query parameters.
+
+        Returns:
+            The response body as text.
+        """
+        return await self._request(
+            "POST",
+            endpoint,
+            lambda r: r.text(),
+            data=data,
+            json=json,
+            params=params,
+        )
 
     async def post_redirect_location(
         self, endpoint: str, data: dict | None = None

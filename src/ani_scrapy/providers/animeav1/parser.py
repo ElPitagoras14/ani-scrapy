@@ -26,6 +26,8 @@ BRACE_OR_STRING_PATTERN = re.compile(STRING_PATTERN + r"|[{}]")
 MP4UPLOAD_URL_PATTERN = re.compile(
     r"^https://(?:www\.)?mp4upload\.com/([A-Za-z0-9]+)/?$"
 )
+TRANSFERIT_URL_PATTERN = re.compile(r"https://transfer\.it/t/([A-Za-z0-9_-]+)/?")
+TRANSFERIT_NOT_FOUND = -9
 MEDIA_KEY_PATTERN = re.compile(STRING_PATTERN + r"|([A-Za-z_$][\w$]*)(?=\s*:)")
 
 
@@ -276,6 +278,85 @@ class AnimeAV1Parser:
         """
         match = MP4UPLOAD_URL_PATTERN.match(url)
         return match.group(1) if match else None
+
+    @staticmethod
+    def parse_transferit_id(url: str) -> str | None:
+        """Extract the transfer id from a TransferIt link.
+
+        Args:
+            url: TransferIt URL.
+
+        Returns:
+            The transfer id, or None if the URL is not a transfer link.
+        """
+        match = TRANSFERIT_URL_PATTERN.fullmatch(url)
+        return match.group(1) if match else None
+
+    @staticmethod
+    def parse_transferit_file_handles(text: str, transfer_id: str) -> list[str]:
+        """Extract the file handles from a transfer node listing.
+
+        Args:
+            text: Body of the listing answer.
+            transfer_id: Transfer id, used in the error message.
+
+        Returns:
+            Handles of the files; empty if the transfer does not exist.
+
+        Raises:
+            ScraperParseError: The answer is another error or is unreadable.
+        """
+        answer = AnimeAV1Parser._decode_transferit_answer(text, transfer_id)
+        if answer is None:
+            return []
+        try:
+            return [node["h"] for node in answer["f"] if node["t"] == 0]
+        except (KeyError, TypeError) as e:
+            raise ScraperParseError(
+                f"Unexpected TransferIt listing | transfer_id={transfer_id}"
+            ) from e
+
+    @staticmethod
+    def parse_transferit_file_url(text: str, transfer_id: str) -> str | None:
+        """Extract the download URL from a transfer file answer.
+
+        Args:
+            text: Body of the file answer.
+            transfer_id: Transfer id, used in the error message.
+
+        Returns:
+            The direct file URL, or None if the file does not exist.
+
+        Raises:
+            ScraperParseError: The answer is another error or is unreadable.
+        """
+        answer = AnimeAV1Parser._decode_transferit_answer(text, transfer_id)
+        if answer is None:
+            return None
+        url = answer.get("g")
+        if not isinstance(url, str) or not url.startswith("https://"):
+            raise ScraperParseError(
+                f"TransferIt answer without file URL | transfer_id={transfer_id}"
+            )
+        return url
+
+    @staticmethod
+    def _decode_transferit_answer(text: str, transfer_id: str) -> dict | None:
+        """Decode an API answer; None means "does not exist"."""
+        try:
+            answer = json.loads(text)
+        except json.JSONDecodeError:
+            answer = None
+        if isinstance(answer, list) and len(answer) == 1:
+            answer = answer[0]
+        if answer == TRANSFERIT_NOT_FOUND:
+            return None
+        if isinstance(answer, dict):
+            return answer
+        raise ScraperParseError(
+            f"Unexpected TransferIt answer | transfer_id={transfer_id} "
+            f"answer={text[:100]!r}"
+        )
 
     @staticmethod
     def parse_episode_page(html: str, anime_id: str) -> list[DownloadLinkInfo]:

@@ -1,6 +1,6 @@
 ---
 name: ani-scrapy
-description: "Use when writing Python code that scrapes anime sites with the ani-scrapy library. Triggers when the user mentions AnimeFLV, JKAnime, AnimeAV1, anime search/scraping, downloading anime episodes, getting download links from servers like Streamwish, YourUpload, Mediafire, Pixeldrain, UPNShare or MP4Upload, using AnimeFLVScraper / JKAnimeScraper / AnimeAV1Scraper / AsyncBrowser, or imports from ani_scrapy. Always use this skill whenever ani-scrapy is imported, mentioned, or whenever the user asks to automate anime episode info retrieval, get new episodes, or resolve final download URLs from a Spanish anime site."
+description: "Use when writing Python code that scrapes anime sites with the ani-scrapy library. Triggers when the user mentions AnimeFLV, JKAnime, AnimeAV1, anime search/scraping, downloading anime episodes, getting download links from servers like Streamwish, YourUpload, Mediafire, Pixeldrain, UPNShare, MP4Upload or TransferIt, using AnimeFLVScraper / JKAnimeScraper / AnimeAV1Scraper / AsyncBrowser, or imports from ani_scrapy. Always use this skill whenever ani-scrapy is imported, mentioned, or whenever the user asks to automate anime episode info retrieval, get new episodes, or resolve final download URLs from a Spanish anime site."
 ---
 
 # ani-scrapy
@@ -40,7 +40,7 @@ Everything is exported from the top-level `ani_scrapy` package — prefer those 
 ```python
 from ani_scrapy import SUPPORTED_SERVERS
 
-SUPPORTED_SERVERS["animeav1"]  # ["PDrain", "UPNShare", "MP4Upload"]
+SUPPORTED_SERVERS["animeav1"]  # ["PDrain", "UPNShare", "MP4Upload", "TransferIt"]
 ```
 
 Use it to filter `download_links` down to servers whose final URL can actually be resolved by `get_file_download_link()`.
@@ -88,7 +88,7 @@ This matters because **opening a browser is the most expensive thing in this lib
 | `get_new_episodes`           | HTTP       | **Browser**| HTTP                              |
 | `get_table_download_links`   | HTTP       | **Browser**| HTTP                              |
 | `get_iframe_download_links`  | **Browser**| **Browser**| HTTP                              |
-| `get_file_download_link`     | **Browser**| **Browser**| Browser only for UPNShare server; MP4Upload is HTTP |
+| `get_file_download_link`     | **Browser**| **Browser**| Browser only for UPNShare server; MP4Upload and TransferIt are HTTP |
 
 You don't toggle this manually — the scraper opens the browser on demand and reuses it within the same `async with` block. The point of the table is: if your script only calls HTTP-only methods, `playwright install chromium` is not strictly required at runtime, and the script will be much faster.
 
@@ -104,8 +104,13 @@ You don't toggle this manually — the scraper opens the browser on demand and r
 | Pixeldrain  | -        | -       | yes      |
 | UPNShare    | -        | -       | yes      |
 | MP4Upload   | -        | -       | yes      |
+| TransferIt  | -        | -       | yes      |
 
 AnimeAV1 `MP4Upload` resolves only from table links (`get_table_download_links`), not from iframe links. Downloading the returned URL needs the header `Referer: https://www.mp4upload.com/`, otherwise the host answers 403. Resolve right before downloading.
+
+Known limitation: AnimeAV1 `MP4Upload` currently returns `None`, because the site now requires a 30 s wait and then a Cloudflare Turnstile captcha.
+
+AnimeAV1 `TransferIt` resolves over HTTP only (no browser). Downloading the returned URL needs no special headers. The URL carries no file name, so choose one when saving. Resolve right before downloading, from the machine that downloads.
 
 ```python
 from ani_scrapy import SUPPORTED_SERVERS

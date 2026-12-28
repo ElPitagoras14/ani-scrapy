@@ -14,6 +14,7 @@ from ani_scrapy.providers.animeav1.constants import (
     BASE_URL,
     MP4UPLOAD_URL,
     SEARCH_ENDPOINT,
+    TRANSFERIT_API_URL,
 )
 from ani_scrapy.core.schemas import (
     PagedSearchAnimeInfo,
@@ -49,6 +50,7 @@ class AnimeAV1Scraper(BaseScraper):
         )
         self.http = AsyncHttpAdapter(base_url=BASE_URL)
         self.mp4upload_http = AsyncHttpAdapter(base_url=MP4UPLOAD_URL)
+        self.transferit_http = AsyncHttpAdapter(base_url=TRANSFERIT_API_URL)
         self.parser = AnimeAV1Parser()
         self._schedule_cache: dict[str, datetime] = {}
         self._schedule_cache_ttl = schedule_cache_ttl
@@ -222,6 +224,8 @@ class AnimeAV1Scraper(BaseScraper):
             return await self._get_upnshare_download_link(url)
         elif server == "MP4Upload":
             return await self._get_mp4upload_download_link(url)
+        elif server == "TransferIt":
+            return await self._get_transferit_download_link(url)
         else:
             logger.warning("Server not supported | server={server}", server=server)
             return None
@@ -258,6 +262,40 @@ class AnimeAV1Scraper(BaseScraper):
             return None
 
         return urljoin(MP4UPLOAD_URL, location)
+
+    async def _get_transferit_download_link(self, url: str) -> str | None:
+        """Get TransferIt download link from the MEGA API."""
+
+        transfer_id = self.parser.parse_transferit_id(url)
+        if transfer_id is None:
+            logger.warning("Not a TransferIt transfer link | url={url}", url=url)
+            return None
+
+        params = {"x": transfer_id}
+        listing = await self.transferit_http.post(
+            "cs", params=params, json=[{"a": "f", "c": 1, "r": 1}]
+        )
+        handles = self.parser.parse_transferit_file_handles(listing, transfer_id)
+        if len(handles) != 1:
+            logger.warning(
+                "TransferIt transfer without a single file | transfer_id={transfer_id} files={files}",
+                transfer_id=transfer_id,
+                files=len(handles),
+            )
+            return None
+
+        answer = await self.transferit_http.post(
+            "cs",
+            params=params,
+            json=[{"a": "g", "n": handles[0], "pt": 1, "g": 1, "ssl": 1}],
+        )
+        file_url = self.parser.parse_transferit_file_url(answer, transfer_id)
+        if file_url is None:
+            logger.warning(
+                "TransferIt file not available | transfer_id={transfer_id}",
+                transfer_id=transfer_id,
+            )
+        return file_url
 
     async def _get_upnshare_download_link(self, url: str) -> str | None:
         """Get UPNShare download link."""
@@ -309,4 +347,5 @@ class AnimeAV1Scraper(BaseScraper):
         """Cleanup resources."""
         await self.http.close()
         await self.mp4upload_http.close()
+        await self.transferit_http.close()
         await super().aclose()

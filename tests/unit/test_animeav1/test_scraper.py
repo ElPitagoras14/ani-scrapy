@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from loguru import logger
 
 from ani_scrapy.core.exceptions import (
     ScraperBlockedError,
@@ -176,3 +178,86 @@ def test_mp4upload_blocked_error_propagates() -> None:
 
     with pytest.raises(ScraperBlockedError):
         asyncio.run(scraper.get_file_download_link(MP4UPLOAD_LINK))
+
+
+TRANSFER_ID = "AbC123_-xyz"
+TRANSFERIT_LINK = DownloadLinkInfo(
+    server="TransferIt", url=f"https://transfer.it/t/{TRANSFER_ID}"
+)
+TRANSFERIT_FILE_URL = "https://gfs1.userstorage.mega.co.nz/dl/token"
+ONE_FILE = '[{"f":[{"h":"fa5lBL6J","t":1},{"h":"iGwzmZbT","t":0}]}]'
+NO_FILES = '[{"f":[{"h":"fa5lBL6J","t":1}]}]'
+TWO_FILES = '[{"f":[{"h":"iGwzmZbT","t":0},{"h":"second","t":0}]}]'
+FILE_ANSWER = f'[{{"s":150515092,"g":"{TRANSFERIT_FILE_URL}"}}]'
+
+
+@pytest.fixture
+def warnings() -> Iterator[list[str]]:
+    messages: list[str] = []
+    logger.enable("ani_scrapy")
+    sink = logger.add(messages.append, level="WARNING", format="{message}")
+    yield messages
+    logger.remove(sink)
+    logger.disable("ani_scrapy")
+
+
+def _make_transferit_scraper(
+    *answers: str, error: Exception | None = None
+) -> AnimeAV1Scraper:
+    scraper = AnimeAV1Scraper()
+    scraper.transferit_http.post = AsyncMock(side_effect=error or list(answers))
+    scraper._get_browser = AsyncMock()
+    return scraper
+
+
+def test_transferit_link_resolves_to_file_url() -> None:
+    scraper = _make_transferit_scraper(ONE_FILE, FILE_ANSWER)
+
+    result = asyncio.run(scraper.get_file_download_link(TRANSFERIT_LINK))
+
+    assert result == TRANSFERIT_FILE_URL
+    listing, file = scraper.transferit_http.post.call_args_list
+    assert listing.args == ("cs",)
+    assert listing.kwargs == {
+        "params": {"x": TRANSFER_ID},
+        "json": [{"a": "f", "c": 1, "r": 1}],
+    }
+    assert file.args == ("cs",)
+    assert file.kwargs == {
+        "params": {"x": TRANSFER_ID},
+        "json": [{"a": "g", "n": "iGwzmZbT", "pt": 1, "g": 1, "ssl": 1}],
+    }
+    scraper._get_browser.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [("-9",), (NO_FILES,), (TWO_FILES,), (ONE_FILE, "[-9]")],
+    ids=["missing-transfer", "no-files", "several-files", "missing-file"],
+)
+def test_transferit_unavailable_returns_none(
+    answers: tuple[str, ...], warnings: list[str]
+) -> None:
+    scraper = _make_transferit_scraper(*answers)
+
+    assert asyncio.run(scraper.get_file_download_link(TRANSFERIT_LINK)) is None
+    assert scraper.transferit_http.post.await_count == len(answers)
+    assert len(warnings) == 1
+
+
+def test_transferit_unrecognized_url_returns_none_without_request(
+    warnings: list[str],
+) -> None:
+    scraper = _make_transferit_scraper()
+    link = DownloadLinkInfo(server="TransferIt", url="https://transfer.it/")
+
+    assert asyncio.run(scraper.get_file_download_link(link)) is None
+    scraper.transferit_http.post.assert_not_called()
+    assert len(warnings) == 1
+
+
+def test_transferit_blocked_error_propagates() -> None:
+    scraper = _make_transferit_scraper(error=ScraperBlockedError("blocked"))
+
+    with pytest.raises(ScraperBlockedError):
+        asyncio.run(scraper.get_file_download_link(TRANSFERIT_LINK))

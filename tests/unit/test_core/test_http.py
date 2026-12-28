@@ -146,3 +146,33 @@ def test_post_redirect_location_timeout(adapter: AsyncHttpAdapter) -> None:
         mocked.post(URL, exception=asyncio.TimeoutError())
         with pytest.raises(ScraperTimeoutError):
             _post_location(adapter)
+
+
+def _post_json(adapter: AsyncHttpAdapter) -> str:
+    async def run() -> str:
+        try:
+            return await adapter.post(
+                "media/slug", json=[{"a": "f"}], params={"x": "abc"}
+            )
+        finally:
+            await adapter.close()
+
+    return asyncio.run(run())
+
+
+def test_post_sends_json_and_params(adapter: AsyncHttpAdapter) -> None:
+    with aioresponses() as mocked:
+        mocked.post(f"{URL}?x=abc", status=200, body="[-9]")
+        assert _post_json(adapter) == "[-9]"
+        (((method, url), calls),) = mocked.requests.items()
+
+    assert method == "POST"
+    assert url.query == {"x": "abc"}
+    assert calls[0].kwargs["json"] == [{"a": "f"}]
+
+
+def test_post_maps_blocked_status(adapter: AsyncHttpAdapter) -> None:
+    with aioresponses() as mocked:
+        mocked.post(f"{URL}?x=abc", status=403)
+        with pytest.raises(ScraperBlockedError):
+            _post_json(adapter)
